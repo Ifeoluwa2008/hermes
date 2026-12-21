@@ -53,4 +53,5 @@ fn test_debug_format_does_not_panic() {
     let _ = format!("{:?}", ReportingError::ReportNotFound);
     let _ = format!("{:?}", ReportingError::DisputeNotFound);
     let _ = format!("{:?}", ReportingError::InvalidNewOwner);
+    let _ = format!("{:?}", ReportingError::InvalidPagination);
 }
