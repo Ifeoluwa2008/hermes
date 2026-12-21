@@ -1,5 +1,7 @@
-.PHONY: test deploy-testnet verify-contract-sync fuzz-all fuzz-disputes fuzz-fees fuzz-markets fuzz-monitor fuzz-oracles fuzz-predictify-hybrid fuzz-resolution
+CARGO ?= cargo
+CARGO_MANIFESTS := $(sort $(wildcard contracts/*/Cargo.toml contracts/*/fuzz/Cargo.toml))
 
+.PHONY: test
 test:
 	cargo test --workspace
 
