@@ -495,17 +495,20 @@ fn test_claim_winnings_rejects_double_claim() {
 fn test_cancel_market_requires_auth() {
     let env = Env::default();
     let setup = setup_test_environment(&env);
-    // No mock_all_auths.
+    env.mock_all_auths();
 
-    let market_id = create_market_with_mock_auth(&setup);
+    let market_id = create_market_with_auth_check(&setup);
 
     let result = setup
         .client
         .try_cancel_market(&setup.unauthorized, &market_id);
-    assert!(
-        result.is_err(),
-        "Unauthorized user should not cancel market"
+    assert_eq!(
+        result.unwrap_err().unwrap(),
+        ContractError::Unauthorized.into()
     );
+
+    let market = setup.client.get_market(&market_id).unwrap();
+    assert!(!market.cancelled, "failed cancellation must not change state");
 }
 
 #[test]
@@ -520,6 +523,95 @@ fn test_cancel_market_requires_auth_creator() {
         .client
         .try_cancel_market(&setup.market_creator, &market_id);
     assert!(result.is_ok(), "Market creator should cancel market");
+    assert!(setup.client.get_market(&market_id).unwrap().cancelled);
+}
+
+#[test]
+fn test_cancel_market_authorization_matrix() {
+    let env = Env::default();
+    let setup = setup_test_environment(&env);
+    env.mock_all_auths();
+
+    let market_id = create_market_with_auth_check(&setup);
+
+    // Primary admin may cancel a market they did not create.
+    assert!(setup
+        .client
+        .try_cancel_market(&setup.admin, &market_id)
+        .is_ok());
+    assert!(setup.client.get_market(&market_id).unwrap().cancelled);
+
+    // Re-cancellation is a state error and is idempotent.
+    assert_eq!(
+        setup
+            .client
+            .try_cancel_market(&setup.market_creator, &market_id)
+            .unwrap_err()
+            .unwrap(),
+        ContractError::InvalidState.into()
+    );
+
+    // Additional administrators participate in the same role matrix.
+    let second_market_id = create_market_with_auth_check(&setup);
+    setup
+        .client
+        .add_admin(&setup.admin, &setup.user1);
+    assert!(setup
+        .client
+        .try_cancel_market(&setup.user1, &second_market_id)
+        .is_ok());
+
+    // Arbitrary addresses remain unauthorized.
+    let third_market_id = create_market_with_auth_check(&setup);
+    assert_eq!(
+        setup
+            .client
+            .try_cancel_market(&setup.unauthorized, &third_market_id)
+            .unwrap_err()
+            .unwrap(),
+        ContractError::Unauthorized.into()
+    );
+}
+
+#[test]
+fn test_cancel_market_resolved_and_missing_boundaries() {
+    let env = Env::default();
+    let setup = setup_test_environment(&env);
+    env.mock_all_auths();
+
+    let market_id = create_market_with_auth_check(&setup);
+    setup
+        .client
+        .resolve_market(&setup.market_creator, &market_id, &0);
+
+    assert_eq!(
+        setup
+            .client
+            .try_cancel_market(&setup.market_creator, &market_id)
+            .unwrap_err()
+            .unwrap(),
+        ContractError::MarketAlreadyResolved.into()
+    );
+    let resolved = setup.client.get_market(&market_id).unwrap();
+    assert!(resolved.resolved);
+    assert!(!resolved.cancelled);
+
+    assert_eq!(
+        setup
+            .client
+            .try_cancel_market(&setup.market_creator, &0)
+            .unwrap_err()
+            .unwrap(),
+        ContractError::MarketNotFound.into()
+    );
+    assert_eq!(
+        setup
+            .client
+            .try_cancel_market(&setup.market_creator, &u32::MAX)
+            .unwrap_err()
+            .unwrap(),
+        ContractError::MarketNotFound.into()
+    );
 }
 
 // ── withdraw_funds ────────────────────────────────────────────────────────────

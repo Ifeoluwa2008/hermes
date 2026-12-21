@@ -16,7 +16,7 @@
 //! | `place_bet`                 | Bettor (any address)       |
 //! | `resolve_market`            | Market creator or Admin    |
 //! | `claim_winnings`            | Winner / Claimant (bettor) |
-//! | `cancel_market`             | Market creator             |
+//! | `cancel_market`             | Market creator or Admin    |
 //! | `withdraw_funds`            | Market creator             |
 //! | `update_market_params`      | Market creator             |
 //! | `add_liquidity`             | Liquidity provider         |
