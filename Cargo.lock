@@ -43,6 +43,8 @@ name = "analytics"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "hermes-codegen",
+ "hermes-errors",
  "soroban-sdk",
 ]
 
@@ -844,6 +846,15 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 name = "fees"
 version = "0.0.0"
 dependencies = [
+ "soroban-sdk",
+]
+
+[[package]]
+name = "fees-fuzz"
+version = "0.0.0"
+dependencies = [
+ "fees",
+ "libfuzzer-sys",
  "soroban-sdk",
 ]
 
@@ -1682,6 +1693,7 @@ name = "resolution"
 version = "0.0.0"
 dependencies = [
  "markets",
+ "serde_json",
  "soroban-sdk",
 ]
 
@@ -2327,6 +2339,15 @@ name = "validators"
 version = "0.1.0"
 dependencies = [
  "soroban-sdk",
+]
+
+[[package]]
+name = "validators-fuzz"
+version = "0.0.0"
+dependencies = [
+ "libfuzzer-sys",
+ "soroban-sdk",
+ "validators",
 ]
 
 [[package]]
