@@ -123,6 +123,9 @@ const FEE_UPDATE_TIMELOCK_SECONDS: u64 = 86_400;
 /// Maximum platform fee percentage in basis points (100% = 10_000).
 const MAX_FEE_PERCENTAGE: i128 = 10_000;
 
+/// Maximum individual fee amount in stroops (10,000 XLM).
+pub const MAX_FEE_AMOUNT: i128 = 100_000_000_000;
+
 fn check_fee_timelock(env: &Env, committed_at: u64, window_seconds: u64) -> bool {
     env.ledger().timestamp() < committed_at.saturating_add(window_seconds)
 }
@@ -508,9 +511,7 @@ impl FeesContract {
         admin.require_auth();
         Self::assert_is_admin(&env, &admin)?;
 
-        if !(0..=MAX_FEE_PERCENTAGE).contains(&fee_percentage) {
-            return Err(ContractError::FeePercentageTooHigh);
-        }
+        Self::validate_platform_fee_percentage(fee_percentage)?;
 
         let mut config = Self::get_fee_config_internal(&env)?;
         config.platform_fee_percentage = fee_percentage;
@@ -941,10 +942,7 @@ impl FeesContract {
 
     /// Validates fee configuration values.
     fn validate_fee_config(config: &FeeConfig) -> Result<(), ContractError> {
-        if config.platform_fee_percentage < 0 || config.platform_fee_percentage > MAX_FEE_PERCENTAGE
-        {
-            return Err(ContractError::FeePercentageTooHigh);
-        }
+        Self::validate_platform_fee_percentage(config.platform_fee_percentage)?;
         if config.creation_fee < 0
             || config.min_fee_amount < 0
             || config.max_fee_amount < 0
@@ -952,10 +950,8 @@ impl FeesContract {
         {
             return Err(ContractError::InvalidInput);
         }
-        // Protocol invariant: max_fee_amount must never exceed the hard cap
-        // (MAX_FEE_AMOUNT = 10,000 XLM) regardless of who is calling.
-        // This prevents a compromised admin from draining users via sky-high fees.
-        if config.max_fee_amount > MAX_FEE_AMOUNT {
+        // Keep every individual charge within the protocol cap.
+        if config.creation_fee > MAX_FEE_AMOUNT || config.max_fee_amount > MAX_FEE_AMOUNT {
             return Err(ContractError::InvalidInput);
         }
         if config.min_fee_amount > config.max_fee_amount {
@@ -963,6 +959,13 @@ impl FeesContract {
         }
         if config.fees_enabled && config.min_fee_amount == 0 {
             return Err(ContractError::InvalidInput);
+        }
+        Ok(())
+    }
+
+    fn validate_platform_fee_percentage(percentage: i128) -> Result<(), ContractError> {
+        if !(0..=MAX_FEE_PERCENTAGE).contains(&percentage) {
+            return Err(ContractError::FeePercentageTooHigh);
         }
         Ok(())
     }

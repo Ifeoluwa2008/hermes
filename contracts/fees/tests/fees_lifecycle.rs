@@ -411,7 +411,7 @@ fn test_invalid_config_rejected_at_reveal() {
     let (client, admin) = setup(&env);
 
     let invalid_config = FeeConfig {
-        platform_fee_percentage: 20_000, // exceeds MAX_FEE_PERCENTAGE
+        platform_fee_percentage: 10_001, // one basis point above the governance cap
         ..proposed_config()
     };
 
@@ -453,6 +453,46 @@ fn test_max_fee_amount_cap_enforced_at_reveal() {
     assert!(
         matches!(result, Err(Ok(ContractError::InvalidInput))),
         "reveal must reject a max_fee_amount above the protocol cap, got: {result:?}"
+    );
+    assert_eq!(client.get_pending_fee_config(), None);
+}
+
+#[test]
+fn test_governance_caps_allow_exact_boundary_values() {
+    let env = Env::default();
+    let (client, admin) = setup(&env);
+    let config = FeeConfig {
+        platform_fee_percentage: 10_000,
+        creation_fee: MAX_FEE_AMOUNT,
+        max_fee_amount: MAX_FEE_AMOUNT,
+        ..proposed_config()
+    };
+
+    client.commit_fee_config(&admin, &config_hash(&env, &config));
+    client.update_fee_config(&admin, &config);
+
+    assert_eq!(
+        client.get_pending_fee_config().unwrap().config,
+        config,
+        "fee schedules at each governance cap must be accepted"
+    );
+}
+
+#[test]
+fn test_creation_fee_above_amount_cap_rejected_at_reveal() {
+    let env = Env::default();
+    let (client, admin) = setup(&env);
+    let config = FeeConfig {
+        creation_fee: MAX_FEE_AMOUNT + 1,
+        ..proposed_config()
+    };
+
+    client.commit_fee_config(&admin, &config_hash(&env, &config));
+    let result = client.try_update_fee_config(&admin, &config);
+
+    assert!(
+        matches!(result, Err(Ok(ContractError::InvalidInput))),
+        "creation fees above the protocol cap must be rejected, got: {result:?}"
     );
     assert_eq!(client.get_pending_fee_config(), None);
 }
