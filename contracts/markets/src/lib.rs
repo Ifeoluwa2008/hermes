@@ -339,19 +339,9 @@ impl MarketsContract {
         }
     }
 
-    /// Returns `true` once `initialize` has stored both the init flag and admin.
-    fn is_initialized(env: &Env) -> bool {
-        env.storage()
-            .persistent()
-            .get::<_, bool>(&DataKey::Initialized)
-            .unwrap_or(false)
-            && env.storage().persistent().has(&DataKey::Admin)
-    }
-
-    /// Guards state-changing entrypoints against use before `initialize`.
-    fn require_initialized(env: &Env) {
-        if !Self::is_initialized(env) {
-            panic_with_error!(env, ContractError::InvalidState);
+    fn validate_positive_stake(env: &Env, amount: i128) {
+        if amount <= 0 {
+            panic_with_error!(env, ContractError::StakeTooSmall);
         }
     }
 
@@ -1122,9 +1112,7 @@ impl MarketsContract {
             panic_with_error!(env, ContractError::InvalidOutcome);
         }
 
-        if amount <= 0 || amount < market.min_bet {
-            panic_with_error!(env, ContractError::StakeTooSmall);
-        }
+        Self::validate_positive_stake(&env, amount);
 
         // Update or record the user's bet
         let bet = BetData {
@@ -1554,6 +1542,8 @@ impl MarketsContract {
             panic_with_error!(env, ContractError::InvalidState);
         }
 
+        Self::validate_positive_stake(&env, amount);
+
         let existing: LiquidityData = env
             .storage()
             .persistent()
@@ -1592,9 +1582,7 @@ impl MarketsContract {
         Self::require_initialized(&env);
         provider.require_auth();
 
-        if amount <= 0 {
-            panic_with_error!(env, ContractError::StakeTooSmall);
-        }
+        Self::validate_positive_stake(&env, amount);
 
         if !env.storage().persistent().has(&DataKey::Market(market_id)) {
             panic_with_error!(env, ContractError::MarketNotFound);
