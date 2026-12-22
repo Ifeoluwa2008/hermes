@@ -79,6 +79,55 @@ fn create_standard_market(te: &TestEnv, num_outcomes: u32) -> u32 {
     )
 }
 
+#[test]
+fn test_market_positions_require_positive_stakes() {
+    let te = setup_test_env();
+    let market_id = create_standard_market(&te, 2);
+
+    for amount in [-1, 0] {
+        let bet_result = te
+            .client
+            .try_place_bet(&te.bettor1, &market_id, &0, &amount);
+        assert_eq!(
+            bet_result.unwrap_err().unwrap(),
+            ContractError::StakeTooSmall.into()
+        );
+
+        let liquidity_result = te
+            .client
+            .try_add_liquidity(&te.bettor2, &market_id, &amount);
+        assert_eq!(
+            liquidity_result.unwrap_err().unwrap(),
+            ContractError::StakeTooSmall.into()
+        );
+
+        let removal_result = te
+            .client
+            .try_remove_liquidity(&te.bettor2, &market_id, &amount);
+        assert_eq!(
+            removal_result.unwrap_err().unwrap(),
+            ContractError::StakeTooSmall.into()
+        );
+    }
+
+    assert_eq!(te.client.get_user_bet_count(&te.bettor1), 0);
+
+    // One base unit is the exact smallest valid stake for both position types.
+    te.client.place_bet(&te.bettor1, &market_id, &0, &1);
+    let bet = te.client.get_user_bets(&te.bettor1, &0, &1).get(0).unwrap();
+    assert_eq!(bet.amount, 1);
+
+    te.client.add_liquidity(&te.bettor2, &market_id, &1);
+    te.client.remove_liquidity(&te.bettor2, &market_id, &1);
+    let excess_removal = te
+        .client
+        .try_remove_liquidity(&te.bettor2, &market_id, &1);
+    assert_eq!(
+        excess_removal.unwrap_err().unwrap(),
+        ContractError::StakeTooSmall.into()
+    );
+}
+
 // ===========================================================================
 //  ISSUE #007: HARDENED ADMIN PAUSE TESTS
 // ===========================================================================
