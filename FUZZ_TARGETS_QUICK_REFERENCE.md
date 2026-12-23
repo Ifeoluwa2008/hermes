@@ -18,6 +18,7 @@ make fuzz-monitor
 make fuzz-oracles
 make fuzz-predictify-hybrid
 make fuzz-resolution
+make fuzz-validators
 ```
 
 These targets require `cargo-fuzz` and the nightly Rust toolchain. Each run
@@ -38,6 +39,7 @@ uses `-max_total_time=60`.
 | predictify-hybrid | `betting_payout` | `contracts/predictify-hybrid/fuzz/targets/betting_payout.rs` |
 | predictify-hybrid | `dispute_escalation` | `contracts/predictify-hybrid/fuzz/targets/dispute_escalation.rs` |
 | resolution | `main` | `contracts/resolution/fuzz/targets/main.rs` |
+| validators | `registration_rotation` | `contracts/validators/fuzz/targets/registration_rotation.rs` |
 
 `contracts/predictify-hybrid/fuzz/targets/resolve.rs` is a placeholder without
 a `fuzz_target!` entry point and is therefore not registered as a runnable

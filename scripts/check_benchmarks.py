@@ -102,11 +102,95 @@ def load_thresholds(thresholds_path: str) -> dict:
     """Load benchmark thresholds from JSON file."""
     path = Path(thresholds_path)
     if not path.exists():
-        print(f"Warning: Thresholds file '{thresholds_path}' not found. Using default thresholds.", file=sys.stderr)
-        return {"thresholds": {}, "default_max_regression_pct": 20.0}
-    
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+        raise ValueError(f"Thresholds file '{thresholds_path}' not found")
+
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            config = json.load(f)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f"Thresholds file '{thresholds_path}' contains invalid JSON: "
+            f"{exc.msg} (line {exc.lineno}, column {exc.colno})"
+        ) from exc
+
+    if not isinstance(config, dict):
+        raise ValueError(
+            f"Thresholds file '{thresholds_path}' must contain a JSON object"
+        )
+
+    contract = config.get("contract")
+    if not isinstance(contract, str) or not contract.strip():
+        raise ValueError(
+            f"Thresholds file '{thresholds_path}' is missing required field 'contract'"
+        )
+
+    thresholds = config.get("thresholds")
+    if not isinstance(thresholds, dict):
+        raise ValueError(
+            f"Thresholds file '{thresholds_path}' is missing required field "
+            "'thresholds' with an object value"
+        )
+    if not thresholds:
+        raise ValueError(
+            f"Thresholds file '{thresholds_path}' has an empty 'thresholds' entry set"
+        )
+
+    default_regression = config.get("default_max_regression_pct")
+    if default_regression is not None:
+        if (
+            isinstance(default_regression, bool)
+            or not isinstance(default_regression, (int, float))
+            or default_regression < 0
+        ):
+            raise ValueError(
+                f"Thresholds file '{thresholds_path}' field "
+                "'default_max_regression_pct' must be a non-negative number"
+            )
+
+    limit_fields = ("max_time_ns", "max_cpu_insns", "max_mem_bytes")
+    for name, entry in thresholds.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(
+                f"Thresholds file '{thresholds_path}' contains an invalid entry name"
+            )
+        if not isinstance(entry, dict):
+            raise ValueError(
+                f"Threshold entry '{name}' in '{thresholds_path}' must be a JSON object"
+            )
+
+        if not any(field in entry for field in limit_fields):
+            raise ValueError(
+                f"Threshold entry '{name}' in '{thresholds_path}' is missing a "
+                "required limit field (max_time_ns, max_cpu_insns, or max_mem_bytes)"
+            )
+
+        for field in limit_fields:
+            if field not in entry:
+                continue
+            value = entry[field]
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or value < 0
+            ):
+                raise ValueError(
+                    f"Threshold entry '{name}' field '{field}' in "
+                    f"'{thresholds_path}' must be a non-negative number"
+                )
+
+        max_regression = entry.get("max_regression_pct")
+        if max_regression is not None:
+            if (
+                isinstance(max_regression, bool)
+                or not isinstance(max_regression, (int, float))
+                or max_regression < 0
+            ):
+                raise ValueError(
+                    f"Threshold entry '{name}' field 'max_regression_pct' in "
+                    f"'{thresholds_path}' must be a non-negative number"
+                )
+
+    return config
 
 
 def discover_entrypoints(contract: str) -> list:
@@ -461,6 +545,12 @@ def generate_reports(
 def main():
     args = parse_args()
 
+    try:
+        config = load_thresholds(args.thresholds)
+    except ValueError as exc:
+        print(f"Error: Invalid benchmark thresholds: {exc}", file=sys.stderr)
+        sys.exit(2)
+
     if not args.skip_run:
         run_cargo_bench(args.contract, args.baseline, args.save_baseline)
 
@@ -470,7 +560,6 @@ def main():
     if not benchmarks:
         print("Warning: No benchmark results found in target/criterion.", file=sys.stderr)
 
-    config = load_thresholds(args.thresholds)
     evaluations, has_regressions = evaluate_benchmarks(benchmarks, config)
 
     baseline = load_baseline(args.baseline_json)

@@ -1,7 +1,7 @@
 CARGO ?= cargo
 CARGO_MANIFESTS := $(sort $(wildcard contracts/*/Cargo.toml contracts/*/fuzz/Cargo.toml))
 
-.PHONY: test
+.PHONY: test fuzz-all fuzz-disputes fuzz-fees fuzz-markets fuzz-monitor fuzz-oracles fuzz-predictify-hybrid fuzz-resolution fuzz-validators
 test:
 	cargo test --workspace
 
@@ -23,7 +23,8 @@ fuzz-all:
 	$(MAKE) --no-print-directory fuzz-monitor && \
 	$(MAKE) --no-print-directory fuzz-oracles && \
 	$(MAKE) --no-print-directory fuzz-predictify-hybrid && \
-	$(MAKE) --no-print-directory fuzz-resolution
+	$(MAKE) --no-print-directory fuzz-resolution && \
+	$(MAKE) --no-print-directory fuzz-validators
 
 fuzz-disputes:
 	cargo +nightly fuzz run --fuzz-dir contracts/disputes/fuzz main -- -max_total_time=60
@@ -49,3 +50,6 @@ fuzz-predictify-hybrid:
 
 fuzz-resolution:
 	cargo +nightly fuzz run --fuzz-dir contracts/resolution/fuzz main -- -max_total_time=60
+
+fuzz-validators:
+	cargo +nightly fuzz run --fuzz-dir contracts/validators/fuzz registration_rotation -- -max_total_time=60
